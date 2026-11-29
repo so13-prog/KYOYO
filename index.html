@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="教養ロジックカード">
+<title>教養ロジックカード</title>
+<style>
+:root{--bg:#faf9f6;--fg:#222;--mut:#777;--card:#fff;--line:#e2e0d8;--acc:#2b5b84;--acc-bg:#eef4f9;--ok:#2e7d4f;--mid:#c98a1b;--bad:#b5392e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#18191a;--fg:#ececec;--mut:#999;--card:#242526;--line:#3a3b3c;--acc:#5b9bd5;--acc-bg:#1e2a36;color-scheme:dark}}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans",sans-serif;line-height:1.55}
+#app{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 14px;display:flex;align-items:center;gap:8px}
+h2{font-size:16px;margin:14px 0 8px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+button.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;align-items:center}.sp{justify-content:space-between}
+.set{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:10px}
+.mut{color:var(--mut);font-size:12.5px}
+.badge{display:inline-block;background:var(--acc-bg);color:var(--acc);font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:6px}
+.crumb{font-size:13px;color:var(--mut);margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.crumb span.lk{color:var(--acc);text-decoration:underline;cursor:pointer}
+
+/* カード表示 */
+#card{background:var(--card);border:1px solid var(--line);border-radius:16px;min-height:340px;padding:22px 18px;display:flex;flex-direction:column;justify-content:center;gap:14px;transition:transform .15s;box-shadow:0 2px 8px rgba(0,0,0,.03)}
+.q-box{text-align:left;font-size:17.5px;font-weight:600;line-height:1.65}
+.a-box{text-align:left;font-size:15px;line-height:1.65}
+.a-step{margin-bottom:8px;padding-left:10px;border-left:3px solid var(--acc)}
+.flow-box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.flow-node{background:var(--card);border:1px solid var(--acc);color:var(--fg);font-size:13px;font-weight:600;padding:6px 12px;border-radius:8px;width:90%;text-align:center}
+.flow-arr{color:var(--acc);font-size:13px;font-weight:700;line-height:1}
+img.im{max-width:100%;max-height:200px;border-radius:10px;margin:4px auto;display:block;border:1px solid var(--line)}
+.btns{display:flex;gap:8px;margin-top:14px}.btns button{flex:1;padding:14px 0;font-weight:600;color:#fff;border:0;border-radius:12px}
+input,textarea,select{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin:3px 0 8px}
+label{font-size:12.5px;color:var(--mut);font-weight:600}
+.seg{display:flex;background:var(--line);border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:none;padding:6px 10px;border-radius:8px;font-size:13px}
+.seg button.act{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+</style></head><body><div id="app"></div>
+<script>
+const DAY=864e5,IV=[0,1,3,7,14,30,60];
+let S={cards:[],sets:[],cats:['日本','経済','美術','科学'],log:{},cnt:{},ses:{},lastBk:0},Q=[],fl=false,view='home',arg=null,tot=0,sk=null,R=[[],[],[]],P=null,impT='',homeTab='cat',curCat='',curSub='';
+
+const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const byId=id=>S.cards.find(c=>c.id===id);
+
+function mk(o){return Object.assign({id:uid(),set:'',era:'',q:'',a:'',flow:'',img:'',box:0,due:0,streak:0,lapses:0,weak:false,last:0},o)}
+function mkSet(o){return Object.assign({id:uid(),cat:'日本',sub:'歴史・地域',title:'',url:'',created:Date.now(),lastStudy:0},o)}
+
+/* 初期サンプルデータ（アイヌ史10枚） */
+function seed(){
+  const sid='seed_ainu';
+  S.sets.push(mkSet({id:sid,cat:'日本',sub:'歴史・地域',title:'アイヌ史の転換点：交易の民から同化政策へ',url:'https://youtu.be/8kRT8bFuPYo',created:Date.now()}));
+  const sample=[
+    {era:'紀元前数世紀（弥生時代ごろ）',q:'本州が弥生時代へ移行した際、日本列島は「本州側」と「北海道側」で全く異なる社会構造へと分岐した。それぞれの生活基盤と社会の特徴を対比して説明せよ。',a:'【本州（弥生文化）】「稲作（農耕）」が基盤。米の保存と分配のために集団化・定住化が進み、貧富の差や国家の原型が生まれた。\n【北海道（続縄文〜アイヌ文化）】「狩猟・採集・交易」が基盤。寒冷で稲作が育たない一方、サケや大型獣が豊富だったため農耕を持たず、自然資源を獲って交易する社会を築いた。',flow:'本州：温暖 ➔ 稲作定着 ➔ 定住・集団化・国家形成\n北海道：寒冷＋豊富な海山の幸 ➔ 狩猟採集の継続 ➔ 交易中心の独自文化'},
+    {era:'続縄文〜中世ごろ',q:'北海道独自の「アイヌ文化」は、周囲の2つの地域との交流が混ざり合って成立した。どの地域から、どのような影響を受けたか説明せよ。',a:'【南（本州）からの影響】鉄器（小刀）・漆器・米・酒などを交易で入手し、道具や祭具（イナウ）に取り入れた。\n【北（樺太のオホーツク文化）からの影響】「クマを神聖視し、頭蓋骨を祀る信仰」を受け継いだ。これが本州の道具と融合し、最大の儀式「イオマンテ」へ発展した。',flow:'本州の物質文化（鉄器・漆器） ＋ 北方の精神文化（クマ信仰） ➔ アイヌ文化の成立'},
+    {era:'伝統文化（通史）',q:'アイヌの儀式「イオマンテ」では、捕獲した子グマを村で2〜3年大切に育てた後に殺す。アイヌの世界観において、なぜ「育ててから殺す」ことが合理的なのか？',a:'【世界観】動植物は「天界の神が肉や毛皮という土産を持って地上に降りた仮の姿」である。\n【目的】殺すことは魂を天界へ送り返すこと。人間界で最高のおもてなしをして返すことで、神が天界で評判を広め、他の神も再び動植物として降りてくる（＝恵みの循環）と考えた。',flow:'天界の神が子グマとして降臨 ➔ 村で丁重に養育 ➔ 儀式で魂を天界へ解放 ➔ 天界で好評 ➔ 再び恵みとして降臨'},
+    {era:'13〜14世紀ごろ（鎌倉〜室町）',q:'13〜14世紀ごろ、本州人が北海道南部（渡島半島）へ移住し始めると、アイヌとの間に激しい摩擦が生じた。両者が対立した物理的・生活上の原因は何か？',a:'【一等地（川の河口）の奪い合い】本州人は飲み水の確保やサケ漁のために「川の河口」に拠点を構えたが、そこはアイヌにとっても生活に不可欠な一等地だった。\n【結果】勝手によそ者が入ってきて生活圏を奪われたことで、交易は続けつつも常に緊張状態へと悪化した。',flow:'本州人の渡島半島への移住 ➔ 川の河口（一等地）の占有 ➔ アイヌの生活圏侵害・対立激化'},
+    {era:'15世紀半ば〜16世紀ごろ（室町中期）',q:'15世紀半ば、小刀の品質トラブルによる殺人事件を機にアイヌが一斉蜂起（コシャマインの戦い）を起こした。圧倒的多数だったアイヌに対し、少数派の本州人（蠣崎氏）はどのような戦法で制圧したか？',a:'【背景】正面からの全面戦争では、人数で勝るアイヌに本州人は勝てなかった。\n【戦法（偽和睦切り）】蠣崎氏は「謝罪と和解」を申し出てアイヌのリーダーを館に招き、酒で酔わせたところを暗殺する騙し討ちを繰り返した。これにより指導者を失ったアイヌの抵抗を封じ込めた。',flow:'アイヌ一斉蜂起（コシャマインの戦い） ➔ 正面戦は不利 ➔ 「偽和睦切り」で指導者のみ暗殺 ➔ 抵抗の封じ込め'},
+    {era:'16世紀後半〜江戸初期ごろ',q:'16世紀後半ごろ、泥沼の抗争を終結させるため、蠣崎氏（のちの松前藩）はアイヌとどのような「共存と交易のルール」を結び、どんな権力を手にしたか？',a:'【ルールの内容】①居住区域を完全に分ける、②本州とアイヌの交易は必ず蠣崎氏を通して行う、③本州商人から取った手数料の一部をアイヌにも還元する。\n【結果】紛争が収まると同時に、蠣崎氏は「北海道交易の唯一の窓口」として莫大な利益を独占し、江戸幕府から松前藩として認められた。',flow:'居住区分離＋交易の独占仲介＋利益の一部還元 ➔ 紛争終結 ➔ 蠣崎氏が交易利益を独占（松前藩成立）'},
+    {era:'17世紀後半（江戸時代前期）',q:'17世紀後半、当初は「アイヌ同士（東のシャクシャイン vs 西のオニビシ）」で殺し合っていた抗争が、なぜ一転して「対・松前藩」の一斉蜂起（シャクシャインの戦い）へ変わったのか？',a:'【①サケの激減と内紛】松前藩の「砂金掘り」による河川汚染と火山噴火でサケが激減し、アイヌ同士で漁場の奪い合いが起きた。\n【②搾取と毒殺疑惑】藩が交易レートを極端に悪化させた上、西の使者が帰路で急死し「藩による毒殺」の噂が広まった。\n【③団結】真の敵は松前藩だと気づいた東西アイヌが和解・団結し蜂起した。',flow:'砂金掘り・噴火でサケ激減 ➔ アイヌ東西内紛 ➔ 藩の搾取＋毒殺疑惑 ➔ 東西和解し松前藩へ蜂起'},
+    {era:'18世紀（江戸時代中期）',q:'18世紀ごろ、松前藩は交易の直接管理をやめ、本州の商人に土地を割り振る「場所請負制」へ切り替えた。この制度変更の理由と、アイヌの立場に起きた悲劇的な変化は何か？',a:'【変更の理由】広大な北海道を武士だけでは管理しきれず、商売も下手で藩が財政難に陥ったため。商人に交易権を丸投げし利用料を取る仕組みに変えた。\n【アイヌの変化】利益第一の商人によって強制労働を課され、「対等な交易相手」から「人権のない奴隷的労働力」へ転落した（クナシリ・メナシの戦いの原因）。',flow:'松前藩の財政難 ➔ 商人に交易権を丸投げ（場所請負制） ➔ 商人が利益優先でアイヌを強制労働化（奴隷化）'},
+    {era:'18世紀末〜19世紀後半（幕末〜明治）',q:'松前藩はアイヌに「日本語や和装を禁止（区別化）」していたが、18世紀末の幕府直轄化〜明治政府になると一転して「日本語・和装・農耕の強制（同化政策）」へ180度転換した。その対外的な理由は何か？',a:'【松前藩の論理（区別）】異民族として隔離しておく方が、交易の独占支配を維持しやすかった。\n【幕府・明治の論理（同化）】ロシアの南下（侵略の脅威）に対抗するため、「北海道は日本の領土であり、住む人々も日本人である」と国際的に示す必要が生じた（さらに明治政府は開拓のため狩猟を禁止した）。',flow:'ロシアの南下・侵略の脅威 ➔ 「北海道は日本領」と示す必要性 ➔ 区別化から同化政策（言語・農耕強制）へ180度転換'},
+    {era:'21世紀（現代）',q:'2007年の国連宣言以降、日本政府もアイヌを先住民族と認め支援を行っているが、現在でも「完全な権利回復（土地の返還など）」が難しい構造的な理由は何か？',a:'【歴史の不可逆性】明治以降の開拓によって北海道の自然環境はすでに農地・都市へと作り変えられており、かつての狩猟採集の場（土地）をそのまま返すことは現実的に不可能である。\n【現代のジレンマ】歴史的迫害への補償・文化尊重と、現在の北海道民の生活や日本全体の税負担とのバランス（落としどころ）を模索し続けている。',flow:'明治以降の開拓で自然環境が不可逆的に変化 ➔ 土地返還が困難 ➔ 文化補償と現代社会とのバランス模索'}
+  ];
+  sample.forEach(x=>S.cards.push(mk({set:sid,...x})));
+}
+
+function load(){
+  try{
+    const d=JSON.parse(localStorage.getItem('kyoyocards')||'null');
+    if(d&&d.sets)S=Object.assign(S,d);
+    else{seed();save()}
+  }catch(e){seed()}
+}
+function save(){try{localStorage.setItem('kyoyocards',JSON.stringify(S))}catch(e){alert('保存できません（容量不足の可能性）')}}
+function go(v,a){view=v;arg=a;render()}
+
+/* バックアップ */
+async function bkSave(){
+  const o={...S,lastBk:Date.now()};
+  const n='教養カード-'+new Date().toISOString().slice(0,10)+'.json';
+  const f=new File([JSON.stringify({v:1,s:o})],n,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share({files:[f]});S.lastBk=Date.now();save();return}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=n;a.click();S.lastBk=Date.now();save();
+}
+function bkLoad(f){
+  if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);const body=d.s||d;if(!body.cards||!body.sets)throw 0;S=Object.assign(S,body);save();alert('復元しました');go('home')}catch(e){alert('読み込めません')}};
+  r.readAsText(f);
+}
+
+/* 学習ロジック */
+function start(k){
+  const n=Date.now();let L;
+  const sv=S.ses&&S.ses[k];
+  if(sv){const ids=sv.Q.filter(id=>byId(id));if(ids.length){Q=ids;tot=sv.tot;R=sv.R;sk=k;fl=false;go('study');return}delete S.ses[k]}
+  if(k==='__weak')L=S.cards.filter(c=>c.weak).sort((a,b)=>(b.lapses||0)-(a.lapses||0)).slice(0,20);
+  else if(k==='__due')L=S.cards.filter(c=>c.due<=n).sort(()=>Math.random()-.5).slice(0,30);
+  else{
+    L=S.cards.filter(c=>c.set===k&&c.due<=n);
+    if(!L.length)L=S.cards.filter(c=>c.set===k);
+  }
+  Q=L.map(c=>c.id);tot=Q.length;R=[[],[],[]];sk=k;fl=false;
+  if(Q.length){S.ses=S.ses||{};S.ses[k]={Q:Q.slice(),tot,R};save()}
+  go('study');
+}
+function retry(){Q=R[0].slice();tot=Q.length;R=[[],[],[]];sk=null;fl=false;go('study')}
+function flip(){
+  const el=$('#card');el.style.transform='rotateY(90deg)';
+  setTimeout(()=>{fl=!fl;render();const e=$('#card');e.style.transform='rotateY(90deg)';requestAnimationFrame(()=>requestAnimationFrame(()=>{e.style.transform='rotateY(0)'}))},150);
+}
+function rate(r){
+  const id=Q.shift(),c=byId(id),n=Date.now();c.last=n;R[r].push(id);
+  const k=dkey(n);S.log=S.log||{};S.log[k]=(S.log[k]||0)+1;
+  if(r===2){c.box=Math.min(c.box+1,6);c.streak++;c.due=n+IV[c.box]*DAY;if(c.weak&&c.streak>=2)c.weak=false}
+  else if(r===1){c.streak=0;c.weak=true;c.due=n+DAY}
+  else{c.box=0;c.streak=0;c.weak=true;c.lapses++;c.due=n+6e5}
+  if(sk){
+    S.ses=S.ses||{};
+    if(Q.length)S.ses[sk]={Q:Q.slice(),tot,R};
+    else{
+      delete S.ses[sk];S.cnt=S.cnt||{};S.cnt[sk]=(S.cnt[sk]||0)+1;
+      const stObj=S.sets.find(x=>x.id===sk);if(stObj)stObj.lastStudy=n;
+    }
+  }
+  save();fl=false;render();
+}
+function resetSes(id){if(confirm('途中の記録を消して最初からにしますか？')){if(S.ses)delete S.ses[id];save();render()}}
+function resize(f,cb){const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,480/Math.max(i.width,i.height)),cv=document.createElement('canvas');cv.width=i.width*k;cv.height=i.height*k;cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.75))};i.src=r.result};r.readAsDataURL(f)}
+
+/* 取り込み解析 */
+const PROMPT=`以下のYouTube動画の文字起こしから、教養と論理的思考を定着させる記述式暗記カードを作成してください。
+
+【作成ルール】
+1. 粒度は細かく（10〜20分の動画で6〜10枚、30分以上の動画で10〜15枚程度）。
+2. 最初は「大局の対比（マクロ構造）」を押さえる問題を入れる。
+3. 年号そのものは問わないが、問題文の冒頭（era欄）に「15世紀半ば（室町中期ごろ）」「18世紀（江戸中期）」など時代背景を必ず入れる。
+4. 解答（a）は単なる単語ではなく、「前提 ➔ 要因 ➔ 結論」の論理構造がわかる箇条書きにする。
+5. flow欄には「原因 ➔ 経過 ➔ 結果」の矢印フロー図（1行）を入れる。
+
+【出力フォーマット】必ず以下のJSON形式（コードブロック）のみで出力してください。
+\`\`\`json
+{
+  "cat": "大カテゴリー（日本 / 経済 / 美術 / 科学 のいずれか）",
+  "sub": "中カテゴリー（例：歴史・地域、建築、金融、西洋美術など）",
+  "title": "動画の要点を表すタイトル",
+  "cards": [
+    {
+      "era": "時代背景（例：17世紀後半・江戸時代前期）",
+      "q": "論理や因果関係を問う問題文",
+      "a": "【要因1】〜\\n【要因2】〜\\n【結論】〜",
+      "flow": "A（前提） ➔ B（転換点） ➔ C（結果）"
+    }
+  ]
+}
+\`\`\``;
+
+function parseImp(txt){
+  const m=txt.match(/\{[\s\S]*\}/);
+  if(!m)return null;
+  try{
+    const j=JSON.parse(m[0]);
+    if(!j.cards||!Array.isArray(j.cards))return null;
+    return {
+      cat:j.cat||'日本',
+      sub:j.sub||'一般教養',
+      title:j.title||('動画セット '+new Date().toLocaleDateString('ja-JP')),
+      cards:j.cards.map(c=>({era:c.era||'',q:c.q||'',a:c.a||'',flow:c.flow||'',inc:true}))
+    };
+  }catch(e){return null}
+}
+function readImp(){
+  impT=$('#i_t').value;
+  const r=parseImp(impT);
+  if(!r||!r.cards.length){alert('JSON形式を読み取れませんでした。AIの出力をそのまま貼り付けてください。');return}
+  P=r;render();
+}
+function paste(){navigator.clipboard.readText().then(t=>{$('#i_t').value=t;readImp()}).catch(()=>alert('貼り付けできませんでした。手動で貼ってください。'))}
+function doImp(){
+  const cat=$('#p_cat').value.trim()||'日本';
+  const sub=$('#p_sub').value.trim()||'一般教養';
+  const title=$('#p_title').value.trim()||'無題セット';
+  if(!S.cats.includes(cat))S.cats.push(cat);
+  const sid=uid();
+  S.sets.push(mkSet({id:sid,cat,sub,title}));
+  let cnt=0;
+  P.cards.forEach(c=>{if(c.inc&&c.q&&c.a){S.cards.push(mk({set:sid,era:c.era,q:c.q,a:c.a,flow:c.flow}));cnt++}});
+  save();P=null;impT='';alert(`「${cat} ＞ ${sub}」に ${cnt}枚のカードを追加しました！`);go('home');
+}
+
+/* 描画ヘルパー */
+const dkey=t=>new Date(t).toLocaleDateString('sv');
+const pc=l=>l.length?Math.round(l.reduce((a,c)=>a+Math.min(c.box,5)/5,0)/l.length*100):0;
+const ring=(p,sz=68)=>`<div style="width:${sz}px;height:${sz}px;border-radius:50%;margin:6px auto;background:conic-gradient(var(--acc) ${p*3.6}deg,var(--line) 0);display:flex;align-items:center;justify-content:center"><div style="width:${sz-18}px;height:${sz-18}px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${sz>60?14:12}px">${p}%</div></div>`;
+const bar=p=>`<div style="height:7px;background:var(--line);border-radius:4px;overflow:hidden"><div style="height:100%;background:var(--acc);width:${p}%"></div></div>`;
+const bars=a=>{const m=Math.max(1,...a);return `<div style="display:flex;gap:6px;align-items:flex-end;height:75px;margin-top:6px">${a.map(v=>`<div class="mut" style="flex:1;text-align:center;font-size:11px">${v}<div style="background:var(--acc);height:${Math.round(v/m*48)}px;border-radius:3px"></div></div>`).join('')}</div>`};
+const nav=c=>`<div style="position:fixed;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;z-index:10">${[['home','学習'],['weak','苦手'],['prog','進捗'],['set','設定']].map(([v,t])=>`<button onclick="go('${v}')" style="border:0;background:none;padding:13px 18px;${c===v?'color:var(--acc);font-weight:700':''}">${t}</button>`).join('')}</div><div style="height:68px"></div>`;
+
+function renderFlow(f){
+  if(!f)return '';
+  const parts=f.split(/➔|→|⇒/).map(s=>s.trim()).filter(Boolean);
+  if(parts.length<=1)return `<div class="flow-box"><div class="flow-node">${esc(f)}</div></div>`;
+  return `<div class="flow-box">${parts.map((p,i)=>`<div class="flow-node">${esc(p)}</div>${i<parts.length-1?'<div class="flow-arr">↓</div>':''}`).join('')}</div>`;
+}
+function renderAns(a){
+  return a.split('\n').filter(Boolean).map(line=>`<div class="a-step">${esc(line)}</div>`).join('');
+}
+function setCardHtml(st,n){
+  const l=S.cards.filter(c=>c.set===st.id),d=l.filter(c=>c.due<=n).length,ses=S.ses&&S.ses[st.id];
+  const cnt=(S.cnt||{})[st.id]||0;
+  const lastStr=st.lastStudy?new Date(st.lastStudy).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'}):'未学習';
+  return `<div class="set">
+    <div class="row sp" style="align-items:flex-start">
+      <div style="flex:1">
+        <div class="mut">${esc(st.cat)} ＞ ${esc(st.sub)}</div>
+        <div style="font-weight:700;font-size:15.5px;margin:2px 0 6px">${esc(st.title)}</div>
+        <div class="mut">全${l.length}枚（要復習 ${d}枚） ・ 完了 <b>${cnt}回</b> ・ 最終: ${lastStr}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-weight:700;color:var(--acc);font-size:15px">${pc(l)}%</div>
+      </div>
+    </div>
+    <div style="margin:8px 0">${bar(pc(l))}</div>
+    <div class="row sp" style="margin-top:8px">
+      <div class="row">
+        <button class="p sm" onclick="start('${st.id}')">${ses?'続きから':'学習する'}</button>
+        <button class="sm" onclick="go('edit',{set:'${st.id}'})">＋カード</button>
+        <button class="sm" onclick="go('setDetail',{id:'${st.id}'})">一覧</button>
+      </div>
+      ${ses?`<span class="mut" style="text-decoration:underline;cursor:pointer" onclick="resetSes('${st.id}')">途中リセット</span>`:''}
+    </div>
+  </div>`;
+}
+
+function render(){
+  const A=$('#app');
+  if(view==='home'){
+    const n=Date.now(),due=S.cards.filter(c=>c.due<=n).length;
+    let body='';
+    if(homeTab==='cat'){
+      if(!curCat){
+        const allCats=[...new Set([...S.cats,...S.sets.map(s=>s.cat)])];
+        body=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${allCats.map(cat=>{
+          const sts=S.sets.filter(s=>s.cat===cat);
+          const cds=S.cards.filter(c=>sts.some(s=>s.id===c.set));
+          const p=pc(cds);
+          return `<div class="set" style="margin:0;text-align:center;cursor:pointer" onclick="curCat='${esc(cat)}';curSub='';render()">
+            <div style="font-size:17px;font-weight:700">${esc(cat)}</div>
+            <div class="mut">${sts.length}セット ／ ${cds.length}枚</div>
+            ${ring(p)}
+          </div>`;
+        }).join('')}</div>
+        <div class="row" style="margin-top:10px"><button class="sm" onclick="addCat()">＋ 大カテゴリー追加</button></div>`;
+      }else if(!curSub){
+        const sts=S.sets.filter(s=>s.cat===curCat);
+        const subs=[...new Set(sts.map(s=>s.sub))];
+        body=`<div class="crumb"><span class="lk" onclick="curCat='';render()">全分野</span> ＞ <b>${esc(curCat)}</b></div>
+        ${subs.length?subs.map(sub=>{
+          const subSts=sts.filter(s=>s.sub===sub);
+          const cds=S.cards.filter(c=>subSts.some(s=>s.id===c.set));
+          return `<div class="set" style="cursor:pointer" onclick="curSub='${esc(sub)}';render()">
+            <div class="row sp">
+              <div><div style="font-weight:700;font-size:16px">${esc(sub)}</div><div class="mut">${subSts.length}セット ／ ${cds.length}枚</div></div>
+              <div style="font-weight:700;color:var(--acc)">${pc(cds)}% ＞</div>
+            </div>
+          </div>`;
+        }).join(''):'<div class="set mut">この分野にはまだセットがありません。「取り込み」から追加してください。</div>'}`;
+      }else{
+        const sts=S.sets.filter(s=>s.cat===curCat&&s.sub===curSub);
+        body=`<div class="crumb"><span class="lk" onclick="curCat='';curSub='';render()">全分野</span> ＞ <span class="lk" onclick="curSub='';render()">${esc(curCat)}</span> ＞ <b>${esc(curSub)}</b></div>
+        ${sts.map(st=>setCardHtml(st,n)).join('')}`;
+      }
+    }else{
+      const sorted=[...S.sets].sort((a,b)=>((S.cnt||{})[a.id]||0)-((S.cnt||{})[b.id]||0)||(a.lastStudy||0)-(b.lastStudy||0));
+      body=sorted.length?sorted.map(st=>setCardHtml(st,n)).join(''):'<div class="set mut">まだセットがありません。</div>';
+    }
+
+    A.innerHTML=`<div class="row sp"><h1>教養ロジックカード</h1><button class="p sm" onclick="P=null;go('imp')">＋ 動画取り込み</button></div>
+    <div class="set" style="background:var(--acc-bg);border-color:var(--acc)"><div class="row sp"><div><b>今日の復習：${due} 枚</b><div class="mut">全分野から忘却曲線に沿って出題</div></div><button class="p" onclick="start('__due')" ${due?'':'disabled'}>復習開始</button></div></div>
+    <div class="seg" style="margin-bottom:12px">
+      <button class="${homeTab==='cat'?'act':''}" onclick="homeTab='cat';render()">分野別（階層）</button>
+      <button class="${homeTab==='all'?'act':''}" onclick="homeTab='all';render()">全セット一覧（${S.sets.length}）</button>
+    </div>
+    ${body}
+    ${nav('home')}`;
+  }
+  else if(view==='setDetail'){
+    const st=S.sets.find(s=>s.id===arg.id);
+    if(!st){go('home');return}
+    const cds=S.cards.filter(c=>c.set===st.id);
+    A.innerHTML=`<div class="row sp"><button class="sm" onclick="go('home')">← 戻る</button><button class="sm" style="color:var(--bad)" onclick="delSet('${st.id}')">セット削除</button></div>
+    <h2>${esc(st.title)}</h2>
+    <div class="mut" style="margin-bottom:10px">${esc(st.cat)} ＞ ${esc(st.sub)} ／ 全${cds.length}枚</div>
+    <div class="row" style="margin-bottom:12px"><button class="p" onclick="start('${st.id}')">このセットを学習</button><button onclick="go('edit',{set:'${st.id}'})">＋ カード追加</button></div>
+    ${cds.map((c,i)=>`<div class="set" onclick="go('edit',{id:'${c.id}'})" style="cursor:pointer">
+      <div class="badge">${esc(c.era||'問'+(i+1))}</div>
+      <div style="font-weight:600;margin-top:4px">${esc(c.q)}</div>
+      <div class="mut" style="margin-top:4px">習熟Lv.${c.box}/6 ${c.weak?'・<span style="color:var(--bad)">苦手</span>':''}</div>
+    </div>`).join('')}`;
+  }
+  else if(view==='study'){
+    const c=byId(Q[0]);
+    if(!c){
+      A.innerHTML=`<h1>お疲れさまでした 🎉</h1><p>${tot}枚の論理を確認しました。</p>
+      ${sk&&!sk.startsWith('__')?`<p class="mut">このセットの累計完了回数：<b>${(S.cnt||{})[sk]||0}回</b></p>`:''}
+      <div class="set">わかった：<b>${R[2].length}枚</b><br>曖昧（ちょっと）：<b>${R[1].length}枚</b><br>思い出せない：<b>${R[0].length}枚</b></div>
+      <div class="row" style="flex-wrap:wrap">${R[0].length?`<button class="p" onclick="retry()">思い出せなかった${R[0].length}枚をもう一度</button>`:''}<button onclick="go('home')">ホームへ</button></div>`;
+      return;
+    }
+    const st=S.sets.find(s=>s.id===c.set);
+    A.innerHTML=`<div class="row sp mut"><button class="sm" onclick="go('home')">←</button><div style="flex:1;height:7px;background:var(--line);border-radius:4px;margin:0 8px"><div style="height:100%;border-radius:4px;background:var(--acc);width:${(tot-Q.length)/Math.max(tot,1)*100}%"></div></div><span>${tot-Q.length}/${tot}</span><button class="sm" onclick="go('edit',{id:'${c.id}'})">✎</button></div>
+    <div class="mut" style="margin:6px 0 8px">${st?esc(st.cat+' ＞ '+st.title):''}</div>
+    <div id="card" onclick="flip()">
+      ${fl?`
+        <div><span class="badge">${esc(c.era||'解答・論理構造')}</span></div>
+        <div class="a-box">${renderAns(c.a)}</div>
+        ${renderFlow(c.flow)}
+        ${c.img?`<img class="im" src="${c.img}">`:''}
+        <div class="mut" style="text-align:center;margin-top:4px">タップで問題に戻る</div>
+      `:`
+        <div><span class="badge">${esc(c.era||'問い')}</span></div>
+        <div class="q-box">${esc(c.q)}</div>
+        <div class="mut" style="text-align:center;margin-top:16px">頭の中で論理を組み立ててタップ</div>
+      `}
+    </div>
+    ${fl?`<div class="btns">
+      <button style="background:var(--bad)" onclick="rate(0)">思い出せない</button>
+      <button style="background:var(--mid)" onclick="rate(1)">曖昧</button>
+      <button style="background:var(--ok)" onclick="rate(2)">論理通り</button>
+    </div>`:''}`;
+  }
+  else if(view==='edit'){
+    const c=arg.id?byId(arg.id):mk({set:arg.set});
+    A.innerHTML=`<h1>${arg.id?'カード編集':'カード追加'}</h1>
+    <label>時代・背景アンカー（例：17世紀後半・江戸前期）</label><input id="f_era" value="${esc(c.era)}">
+    <label>【表】論理を問う問題文</label><textarea id="f_q" rows="4">${esc(c.q)}</textarea>
+    <label>【裏】解答（論理のステップ）</label><textarea id="f_a" rows="5">${esc(c.a)}</textarea>
+    <label>【裏】因果フロー図（➔ でつなぐと自動図解化）</label><input id="f_flow" placeholder="例：原因A ➔ 転換B ➔ 結果C" value="${esc(c.flow)}">
+    <label>補足画像・地図（任意）</label><input type="file" accept="image/*" id="f_img">
+    <div class="row" style="margin-top:8px"><button class="p" onclick="saveCard('${c.id}','${esc(c.set)}',${!!arg.id})">保存</button><button onclick="go('home')">戻る</button>${arg.id?`<button style="color:var(--bad)" onclick="delCard('${c.id}')">削除</button>`:''}</div>`;
+    $('#f_img').onchange=e=>{if(e.target.files[0])resize(e.target.files[0],d=>{window._img=d})};
+  }
+  else if(view==='imp'){
+    if(!P){
+      A.innerHTML=`<h1>動画セットの取り込み</h1>
+      <p class="mut">AIにYouTubeのURLを渡して生成したJSONデータを貼り付けると、大・中カテゴリーと図解付きカードが一括登録されます。</p>
+      <div class="row" style="margin-bottom:10px"><button onclick="navigator.clipboard.writeText(PROMPT).then(()=>alert('AIへの指示プロンプトをコピーしました'))">指示プロンプトをコピー</button><button class="p" onclick="paste()">貼り付けて読み込む</button></div>
+      <textarea id="i_t" rows="9" placeholder="AIが出力したJSONをここに貼り付け">${esc(impT)}</textarea>
+      <div class="row"><button class="p" onclick="readImp()">読み込む</button><button onclick="go('home')">戻る</button></div>`;
+    }else{
+      const cnt=P.cards.filter(c=>c.inc).length;
+      A.innerHTML=`<h1>取り込みプレビュー（${cnt}枚）</h1>
+      <label>大カテゴリー</label><input id="p_cat" value="${esc(P.cat)}">
+      <label>中カテゴリー</label><input id="p_sub" value="${esc(P.sub)}">
+      <label>動画セットタイトル</label><input id="p_title" value="${esc(P.title)}">
+      ${P.cards.map((c,i)=>`<div class="set" onclick="P.cards[${i}].inc=!P.cards[${i}].inc;render()" style="opacity:${c.inc?1:.45};cursor:pointer">
+        <div>${c.inc?'☑':'☐'} <span class="badge">${esc(c.era)}</span></div>
+        <div style="font-weight:600;margin:4px 0">${esc(c.q)}</div>
+        <div class="mut">${esc(c.flow)}</div>
+      </div>`).join('')}
+      <div class="row"><button class="p" onclick="doImp()">この内容で登録</button><button onclick="P=null;render()">やり直す</button></div>`;
+    }
+  }
+  else if(view==='weak'){
+    const w=S.cards.filter(c=>c.weak);
+    A.innerHTML=`<h1>苦手・要定着カード</h1>
+    <div class="set"><div class="row sp"><div><b>${w.length}枚</b><div class="mut">曖昧・思い出せなかったカード</div></div><button class="p" onclick="start('__weak')" ${w.length?'':'disabled'}>まとめて復習</button></div></div>
+    ${w.map(c=>`<div class="set" onclick="go('edit',{id:'${c.id}'})" style="cursor:pointer"><div class="badge">${esc(c.era)}</div><div style="font-weight:600;margin-top:4px">${esc(c.q)}</div><div class="mut">ミス ${c.lapses}回</div></div>`).join('')}
+    ${nav('weak')}`;
+  }
+  else if(view==='prog'){
+    const n=Date.now(),L=S.log||{},m=S.cards.filter(c=>c.box>=4).length;
+    let i=L[dkey(n)]?0:1,st=0;while(L[dkey(n-i*DAY)]){st++;i++}
+    const past=[6,5,4,3,2,1,0].map(k=>L[dkey(n-k*DAY)]||0);
+    A.innerHTML=`<h1>学習の進捗</h1>
+    <div class="set" style="text-align:center"><b>全体の教養定着度</b>${ring(pc(S.cards),84)}<div class="mut">定着済み ${m} / ${S.cards.length}枚</div></div>
+    <div class="set"><b>学習の継続</b><div class="mut">今日 ${L[dkey(n)]||0}枚 ／ 連続 ${st}日</div>${bars(past)}</div>
+    <div class="set"><b>分野別バランス</b>${S.cats.map(cat=>{
+      const sts=S.sets.filter(s=>s.cat===cat);
+      const cds=S.cards.filter(c=>sts.some(s=>s.id===c.set));
+      const p=pc(cds);
+      return `<div style="margin:10px 0"><div class="row sp"><b>${esc(cat)}</b><span class="mut">${sts.length}セット・${cds.length}枚（${p}%）</span></div>${bar(p)}</div>`;
+    }).join('')}</div>
+    ${nav('prog')}`;
+  }
+  else if(view==='set'){
+    A.innerHTML=`<h1>設定・バックアップ</h1>
+    <div class="set">
+      <b>データのバックアップ</b>
+      <div class="mut" style="margin:4px 0 8px">最終保存：${S.lastBk?new Date(S.lastBk).toLocaleDateString('ja-JP'):'未保存'}</div>
+      <div class="row"><button class="p" onclick="bkSave()">ファイルに保存</button><button onclick="$('#bk_f').click()">ファイルから復元</button><input type="file" id="bk_f" accept=".json,application/json" style="display:none" onchange="bkLoad(this.files[0])"></div>
+    </div>
+    <div class="set">
+      <b>カテゴリー管理</b>
+      <div class="mut" style="margin:4px 0 8px">現在：${S.cats.join(' / ')}</div>
+      <button class="sm" onclick="addCat()">＋ 大カテゴリーを追加</button>
+    </div>
+    ${nav('set')}`;
+  }
+}
+
+function addCat(){const n=prompt('追加する大カテゴリー名（例：哲学、地政学）');if(n&&n.trim()&&!S.cats.includes(n.trim())){S.cats.push(n.trim());save();render()}}
+function saveCard(id,set,ex){
+  const g=k=>$('#f_'+k).value.trim();
+  let c=ex?byId(id):mk({set});
+  Object.assign(c,{era:g('era'),q:g('q'),a:g('a'),flow:g('flow')});
+  if(window._img){c.img=window._img;window._img=null}
+  if(!ex)S.cards.push(c);
+  save();go('home');
+}
+function delCard(id){if(confirm('このカードを削除しますか？')){S.cards=S.cards.filter(c=>c.id!==id);save();go('home')}}
+function delSet(id){if(confirm('このセットと中のカードをすべて削除しますか？')){S.sets=S.sets.filter(s=>s.id!==id);S.cards=S.cards.filter(c=>c.set!==id);save();go('home')}}
+
+load();render();
+</script></body></html>
