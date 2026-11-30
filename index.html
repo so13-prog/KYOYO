@@ -32,8 +32,11 @@ button:disabled{opacity:.4;cursor:default}
 .flow-node{background:var(--card);border:1px solid var(--acc);color:var(--fg);font-size:13px;font-weight:600;padding:6px 12px;border-radius:8px;width:90%;text-align:center}
 .flow-arr{color:var(--acc);font-size:13px;font-weight:700;line-height:1}
 img.im{width:100%;max-height:240px;object-fit:contain;border-radius:10px;margin:6px auto;display:block;border:1px solid var(--line);background:#eef4f9}
-.svg-wrap{width:100%;border-radius:10px;margin:6px auto;overflow:hidden;border:1px solid var(--line);background:#eef4f9}
-.svg-wrap svg{width:100%;height:auto;display:block}
+.map-card{background:#eef4f9;border:1px solid #b8cde0;border-radius:10px;padding:12px;margin:6px 0;color:#1e293b}
+.map-title{font-size:12px;font-weight:700;color:#2b5b84;margin-bottom:8px;display:flex;align-items:center;gap:4px}
+.map-grid{display:grid;gap:6px}
+.map-node{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:12.5px}
+.map-node b{display:block;font-size:13px}
 .btns{display:flex;gap:8px;margin-top:14px}.btns button{flex:1;padding:14px 0;font-weight:600;color:#fff;border:0;border-radius:12px}
 input,textarea,select{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin:3px 0 8px}
 label{font-size:12.5px;color:var(--mut);font-weight:600}
@@ -49,34 +52,55 @@ const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const byId=id=>S.cards.find(c=>c.id===id);
 
-function mk(o){return Object.assign({id:uid(),set:'',era:'',q:'',a:'',flow:'',img:'',box:0,due:0,streak:0,lapses:0,weak:false,last:0},o)}
+function mk(o){return Object.assign({id:uid(),set:'',era:'',q:'',a:'',flow:'',img:'',map:null,box:0,due:0,streak:0,lapses:0,weak:false,last:0},o)}
 function mkSet(o){return Object.assign({id:uid(),cat:'日本',sub:'歴史・地域',title:'',url:'',created:Date.now(),lastStudy:0},o)}
 
-/* iOS Safariでも確実に表示されるインラインSVG描画ヘルパー */
-function renderMedia(img){
+/* iPhone 100%対応：SVGデータでも自動解析してネイティブHTML図解カードに変換＋PNG画像対応 */
+function renderMedia(c){
+  if(c.map&&c.map.items){
+    const cols=c.map.cols||1;
+    return `<div class="map-card">
+      <div class="map-title">🗺 ${esc(c.map.title||'地理・構造図解')}</div>
+      <div class="map-grid" style="grid-template-columns:repeat(${cols},1fr)">
+        ${c.map.items.map(it=>`<div class="map-node" style="border-left:4px solid ${esc(it.color||'#2b5b84')}">
+          <b style="color:${esc(it.color||'#2b5b84')}">${esc(it.label)}</b>
+          <span>${esc(it.desc||'')}</span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+  const img=c.img||'';
   if(!img)return '';
-  if(img.startsWith('data:image/svg+xml')){
+  if(img.startsWith('data:image/png')||img.startsWith('data:image/jpeg')||img.startsWith('http')){
+    return `<img class="im" src="${img}">`;
+  }
+  /* 過去のSVGデータからもテキスト要素を自動抽出して確実にHTML図解として描画 */
+  if(img.includes('svg')){
+    let raw=img;
     const idx=img.indexOf(',');
     if(idx!==-1){
-      let raw=img.slice(idx+1);
-      if(img.slice(0,idx).includes('base64')){
-        try{raw=decodeURIComponent(escape(atob(raw)))}catch(e){try{raw=atob(raw)}catch(e2){}}
-      }else{
-        try{raw=decodeURIComponent(raw)}catch(e){}
-      }
-      if(raw.includes('<svg'))return `<div class="svg-wrap">${raw}</div>`;
+      raw=img.slice(idx+1);
+      try{raw=decodeURIComponent(raw)}catch(e){}
+    }
+    const texts=[...raw.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map(m=>m[1].trim()).filter(Boolean);
+    if(texts.length){
+      return `<div class="map-card">
+        <div class="map-title">🗺 地理・位置関係・構造マップ</div>
+        <div class="map-grid" style="grid-template-columns:1fr 1fr">
+          ${texts.map((t,i)=>`<div class="map-node" style="border-left:4px solid ${i%2===0?'#2b5b84':'#b5392e'}"><b>${esc(t)}</b></div>`).join('')}
+        </div>
+      </div>`;
     }
   }
-  if(img.trim().startsWith('<svg'))return `<div class="svg-wrap">${img}</div>`;
-  return `<img class="im" src="${img}">`;
+  return '';
 }
 
-/* 初期サンプルデータ（アイヌ史10枚・地図付き） */
+/* 初期サンプルデータ（アイヌ史10枚・図解付き） */
 function seed(){
   const sid='seed_ainu';
   S.sets.push(mkSet({id:sid,cat:'日本',sub:'歴史・地域',title:'アイヌ史の転換点：交易の民から同化政策へ',url:'https://youtu.be/8kRT8bFuPYo',created:Date.now()}));
   const sample=[
-    {era:'紀元前数世紀（弥生時代ごろ）',q:'本州が弥生時代へ移行した際、日本列島は「本州側」と「北海道側」で全く異なる社会構造へと分岐した。それぞれの生活基盤と社会の特徴を対比して説明せよ。',a:'【本州（弥生文化）】「稲作（農耕）」が基盤。米の保存と分配のために集団化・定住化が進み、貧富の差や国家の原型が生まれた。\n【北海道（続縄文〜アイヌ文化）】「狩猟・採集・交易」が基盤。寒冷で稲作が育たない一方、サケや大型獣が豊富だったため農耕を持たず、自然資源を獲って交易する社会を築いた。',flow:'本州：温暖 ➔ 稲作定着 ➔ 定住・集団化・国家形成\n北海道：寒冷＋豊富な海山の幸 ➔ 狩猟採集の継続 ➔ 交易中心の独自文化',img:"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 185' style='background:#eef4f9;font-family:sans-serif'><rect width='360' height='185' fill='#e8f1f8'/><path d='M210,25 L265,20 L280,55 L240,75 L205,65 Z' fill='#8cb369' stroke='#557a38'/><text x='245' y='50' font-size='11' font-weight='bold' text-anchor='middle' fill='#222'>北海道(続縄文)</text><path d='M185,85 L215,90 L195,155 L110,165 L95,145 L170,130 Z' fill='#d4a373' stroke='#8c5a2b'/><text x='165' y='135' font-size='11' font-weight='bold' text-anchor='middle' fill='#222'>本州(弥生・稲作)</text><line x1='175' y1='78' x2='235' y2='82' stroke='#b5392e' stroke-width='2.5' stroke-dasharray='4'/><text x='105' y='72' font-size='9.5' font-weight='bold' fill='#b5392e'>稲作の北限(東北付近)</text></svg>"},
+    {era:'紀元前数世紀（弥生時代ごろ）',q:'本州が弥生時代へ移行した際、日本列島は「本州側」と「北海道側」で全く異なる社会構造へと分岐した。それぞれの生活基盤と社会の特徴を対比して説明せよ。',a:'【本州（弥生文化）】「稲作（農耕）」が基盤。米の保存と分配のために集団化・定住化が進み、貧富の差や国家の原型が生まれた。\n【北海道（続縄文〜アイヌ文化）】「狩猟・採集・交易」が基盤。寒冷で稲作が育たない一方、サケや大型獣が豊富だったため農耕を持たず、自然資源を獲って交易する社会を築いた。',flow:'本州：温暖 ➔ 稲作定着 ➔ 定住・集団化・国家形成\n北海道：寒冷＋豊富な海山の幸 ➔ 狩猟採集の継続 ➔ 交易中心の独自文化',map:{title:'日本列島の南北分岐マップ（弥生〜続縄文時代）',cols:1,items:[{label:'【北】北海道（続縄文〜アイヌ文化）',desc:'寒冷で稲作不可 ／ サケ・大型獣が豊富 ➔ 狩猟・採集・北方交易社会',color:'#2e7d4f'},{label:'【境界】東北地方北部（稲作の北限ライン）',desc:'気候の壁により水田稲作がここでストップ',color:'#b5392e'},{label:'【南】本州・九州（弥生文化）',desc:'温暖で水田稲作が定着 ➔ 定住化・貧富の差・国家の原型が形成',color:'#2b5b84'}]}},
     {era:'続縄文〜中世ごろ',q:'北海道独自の「アイヌ文化」は、周囲の2つの地域との交流が混ざり合って成立した。どの地域から、どのような影響を受けたか説明せよ。',a:'【南（本州）からの影響】鉄器（小刀）・漆器・米・酒などを交易で入手し、道具や祭具（イナウ）に取り入れた。\n【北（樺太のオホーツク文化）からの影響】「クマを神聖視し、頭蓋骨を祀る信仰」を受け継いだ。これが本州の道具と融合し、最大の儀式「イオマンテ」へ発展した。',flow:'本州の物質文化（鉄器・漆器） ＋ 北方の精神文化（クマ信仰） ➔ アイヌ文化の成立'},
     {era:'伝統文化（通史）',q:'アイヌの儀式「イオマンテ」では、捕獲した子グマを村で2〜3年大切に育てた後に殺す。アイヌの世界観において、なぜ「育ててから殺す」ことが合理的なのか？',a:'【世界観】動植物は「天界の神が肉や毛皮という土産を持って地上に降りた仮の姿」である。\n【目的】殺すことは魂を天界へ送り返すこと。人間界で最高のおもてなしをして返すことで、神が天界で評判を広め、他の神も再び動植物として降りてくる（＝恵みの循環）と考えた。',flow:'天界の神が子グマとして降臨 ➔ 村で丁重に養育 ➔ 儀式で魂を天界へ解放 ➔ 天界で好評 ➔ 再び恵みとして降臨'},
     {era:'13〜14世紀ごろ（鎌倉〜室町）',q:'13〜14世紀ごろ、本州人が北海道南部（渡島半島）へ移住し始めると、アイヌとの間に激しい摩擦が生じた。両者が対立した物理的・生活上の原因は何か？',a:'【一等地（川の河口）の奪い合い】本州人は飲み水の確保やサケ漁のために「川の河口」に拠点を構えたが、そこはアイヌにとっても生活に不可欠な一等地だった。\n【結果】勝手によそ者が入ってきて生活圏を奪われたことで、交易は続けつつも常に緊張状態へと悪化した。',flow:'本州人の渡島半島への移住 ➔ 川の河口（一等地）の占有 ➔ アイヌの生活圏侵害・対立激化'},
@@ -155,7 +179,7 @@ function rate(r){
 function resetSes(id){if(confirm('途中の記録を消して最初からにしますか？')){if(S.ses)delete S.ses[id];save();render()}}
 function resize(f,cb){const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,480/Math.max(i.width,i.height)),cv=document.createElement('canvas');cv.width=i.width*k;cv.height=i.height*k;cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.75))};i.src=r.result};r.readAsDataURL(f)}
 
-/* 取り込み解析 */
+/* 取り込み解析（map・img両対応） */
 const PROMPT=`以下のYouTube動画の文字起こしから、教養と論理的思考を定着させる記述式暗記カードを作成してください。
 
 【作成ルール】
@@ -192,7 +216,7 @@ function parseImp(txt){
       cat:j.cat||'日本',
       sub:j.sub||'一般教養',
       title:j.title||('動画セット '+new Date().toLocaleDateString('ja-JP')),
-      cards:j.cards.map(c=>({era:c.era||'',q:c.q||'',a:c.a||'',flow:c.flow||'',img:c.img||'',inc:true}))
+      cards:j.cards.map(c=>({era:c.era||'',q:c.q||'',a:c.a||'',flow:c.flow||'',img:c.img||'',map:c.map||null,inc:true}))
     };
   }catch(e){return null}
 }
@@ -211,7 +235,7 @@ function doImp(){
   const sid=uid();
   S.sets.push(mkSet({id:sid,cat,sub,title}));
   let cnt=0;
-  P.cards.forEach(c=>{if(c.inc&&c.q&&c.a){S.cards.push(mk({set:sid,era:c.era,q:c.q,a:c.a,flow:c.flow,img:c.img||''}));cnt++}});
+  P.cards.forEach(c=>{if(c.inc&&c.q&&c.a){S.cards.push(mk({set:sid,era:c.era,q:c.q,a:c.a,flow:c.flow,img:c.img||'',map:c.map||null}));cnt++}});
   save();P=null;impT='';alert(`「${cat} ＞ ${sub}」に ${cnt}枚のカードを追加しました！`);go('home');
 }
 
@@ -302,7 +326,7 @@ function render(){
       body=sorted.length?sorted.map(st=>setCardHtml(st,n)).join(''):'<div class="set mut">まだセットがありません。</div>';
     }
 
-    A.innerHTML=`<div class="row sp"><h1>教養ロジックカード <span class="badge">v2</span></h1><button class="p sm" onclick="P=null;go('imp')">＋ 動画取り込み</button></div>
+    A.innerHTML=`<div class="row sp"><h1>教養ロジックカード <span class="badge">v3</span></h1><button class="p sm" onclick="P=null;go('imp')">＋ 動画取り込み</button></div>
     <div class="set" style="background:var(--acc-bg);border-color:var(--acc)"><div class="row sp"><div><b>今日の復習：${due} 枚</b><div class="mut">全分野から忘却曲線に沿って出題</div></div><button class="p" onclick="start('__due')" ${due?'':'disabled'}>復習開始</button></div></div>
     <div class="seg" style="margin-bottom:12px">
       <button class="${homeTab==='cat'?'act':''}" onclick="homeTab='cat';render()">分野別（階層）</button>
@@ -320,7 +344,7 @@ function render(){
     <div class="mut" style="margin-bottom:10px">${esc(st.cat)} ＞ ${esc(st.sub)} ／ 全${cds.length}枚</div>
     <div class="row" style="margin-bottom:12px"><button class="p" onclick="start('${st.id}')">このセットを学習</button><button onclick="go('edit',{set:'${st.id}'})">＋ カード追加</button></div>
     ${cds.map((c,i)=>`<div class="set" onclick="go('edit',{id:'${c.id}'})" style="cursor:pointer">
-      <div class="row sp"><div class="badge">${esc(c.era||'問'+(i+1))}</div>${c.img?'<span class="mut">🗺 図解あり</span>':''}</div>
+      <div class="row sp"><div class="badge">${esc(c.era||'問'+(i+1))}</div>${(c.img||c.map)?'<span class="mut">🗺 図解あり</span>':''}</div>
       <div style="font-weight:600;margin-top:4px">${esc(c.q)}</div>
       <div class="mut" style="margin-top:4px">習熟Lv.${c.box}/6 ${c.weak?'・<span style="color:var(--bad)">苦手</span>':''}</div>
     </div>`).join('')}`;
@@ -341,7 +365,7 @@ function render(){
       ${fl?`
         <div><span class="badge">${esc(c.era||'解答・論理構造')}</span></div>
         <div class="a-box">${renderAns(c.a)}</div>
-        ${renderMedia(c.img)}
+        ${renderMedia(c)}
         ${renderFlow(c.flow)}
         <div class="mut" style="text-align:center;margin-top:4px">タップで問題に戻る</div>
       `:`
@@ -381,7 +405,7 @@ function render(){
       <label>中カテゴリー</label><input id="p_sub" value="${esc(P.sub)}">
       <label>動画セットタイトル</label><input id="p_title" value="${esc(P.title)}">
       ${P.cards.map((c,i)=>`<div class="set" onclick="P.cards[${i}].inc=!P.cards[${i}].inc;render()" style="opacity:${c.inc?1:.45};cursor:pointer">
-        <div class="row sp"><div>${c.inc?'☑':'☐'} <span class="badge">${esc(c.era)}</span></div>${c.img?'<span class="mut">🗺 図解あり</span>':''}</div>
+        <div class="row sp"><div>${c.inc?'☑':'☐'} <span class="badge">${esc(c.era)}</span></div>${(c.img||c.map)?'<span class="mut">🗺 図解あり</span>':''}</div>
         <div style="font-weight:600;margin:4px 0">${esc(c.q)}</div>
         <div class="mut">${esc(c.flow)}</div>
       </div>`).join('')}
