@@ -302,7 +302,7 @@ function render(){
       body=sorted.length?sorted.map(st=>setCardHtml(st,n)).join(''):'<div class="set mut">まだセットがありません。</div>';
     }
 
-    A.innerHTML=`<div class="row sp"><h1>教養ロジックカード</h1><button class="p sm" onclick="P=null;go('imp')">＋ 動画取り込み</button></div>
+    A.innerHTML=`<div class="row sp"><h1>教養ロジックカード <span class="badge">v2</span></h1><button class="p sm" onclick="P=null;go('imp')">＋ 動画取り込み</button></div>
     <div class="set" style="background:var(--acc-bg);border-color:var(--acc)"><div class="row sp"><div><b>今日の復習：${due} 枚</b><div class="mut">全分野から忘却曲線に沿って出題</div></div><button class="p" onclick="start('__due')" ${due?'':'disabled'}>復習開始</button></div></div>
     <div class="seg" style="margin-bottom:12px">
       <button class="${homeTab==='cat'?'act':''}" onclick="homeTab='cat';render()">分野別（階層）</button>
