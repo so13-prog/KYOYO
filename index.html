@@ -5,9 +5,9 @@
 <meta name="apple-mobile-web-app-title" content="教養ロジックカード">
 <title>教養ロジックカード</title>
 <style>
-:root{--bg:#faf9f6;--fg:#222;--mut:#777;--card:#fff;--line:#e2e0d8;--acc:#2b5b84;--acc-bg:#eef4f9;--ok:#2e7d4f;--mid:#c98a1b;--bad:#b5392e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#18191a;--fg:#ececec;--mut:#999;--card:#242526;--line:#3a3b3c;--acc:#5b9bd5;--acc-bg:#1e2a36;color-scheme:dark}}
-html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans",sans-serif;line-height:1.55}
+:root{--bg:#faf9f6;--fg:#222;--mut:#777;--card:#fff;--line:#e2e0d8;--acc:#2b5b84;--acc-bg:#eef4f9;--ok:#2e7d4f;--mid:#c98a1b;--bad:#b5392e;--memo-bg:#fffbeb;--memo-line:#f59e0b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#18191a;--fg:#ececec;--mut:#999;--card:#242526;--line:#3a3b3c;--acc:#5b9bd5;--acc-bg:#1e2a36;--memo-bg:#2d2618;--memo-line:#d97706;color-scheme:dark}}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans",sans-serif;line-height:1.55;overscroll-behavior-x:contain}
 #app{max-width:520px;margin:0 auto;padding:16px}
 h1{font-size:20px;margin:4px 0 14px;display:flex;align-items:center;gap:8px}
 h2{font-size:16px;margin:14px 0 8px}
@@ -39,6 +39,17 @@ img.im{width:100%;max-height:260px;object-fit:contain;border-radius:10px;margin:
 .map-grid{display:grid;gap:6px}
 .map-node{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:12.5px}
 .map-node b{display:block;font-size:13px}
+
+/* 自分用補足メモ欄 */
+.memo-box{background:var(--memo-bg);border:1.5px dashed var(--memo-line);border-radius:10px;padding:11px 12px;margin-top:4px;text-align:left}
+.memo-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;font-weight:700;color:#b45309}
+@media(prefers-color-scheme:dark){.memo-head{color:#fbbf24}}
+.memo-txt{font-size:14px;line-height:1.6;white-space:pre-wrap;margin:0}
+img.memo-im{width:100%;max-height:240px;object-fit:contain;border-radius:8px;margin-top:8px;display:block;border:1px solid var(--memo-line);background:var(--card)}
+.memo-add-btn{width:100%;background:var(--memo-bg);border:1.5px dashed var(--memo-line);color:#b45309;font-size:13px;font-weight:600;padding:10px;border-radius:10px;text-align:center}
+@media(prefers-color-scheme:dark){.memo-add-btn{color:#fbbf24}}
+.paste-zone{border:1.5px dashed var(--acc);background:var(--acc-bg);border-radius:8px;padding:10px;text-align:center;font-size:12.5px;color:var(--acc);margin:4px 0 8px;cursor:pointer}
+
 .btns{display:flex;gap:8px;margin-top:14px}.btns button{flex:1;padding:14px 0;font-weight:600;color:#fff;border:0;border-radius:12px}
 input,textarea,select{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin:3px 0 8px}
 label{font-size:12.5px;color:var(--mut);font-weight:600}
@@ -49,13 +60,13 @@ label{font-size:12.5px;color:var(--mut);font-weight:600}
 </style></head><body><div id="app"></div>
 <script>
 const DAY=864e5,IV=[0,1,3,7,14,30,60];
-let S={cards:[],sets:[],cats:['日本','世界史・国際情勢','経済','美術','科学'],log:{},cnt:{},ses:{},lastBk:0},Q=[],fl=false,view='home',arg=null,tot=0,sk=null,R=[[],[],[]],P=null,impT='',homeTab='cat',curCat='',curSub='';
+let S={cards:[],sets:[],cats:['日本','世界史・国際情勢','経済','美術','科学'],log:{},cnt:{},ses:{},lastBk:0},Q=[],fl=false,view='home',arg=null,tot=0,sk=null,R=[[],[],[]],P=null,impT='',homeTab='cat',allSort='new',curCat='',curSub='';
 
 const $=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const byId=id=>S.cards.find(c=>c.id===id);
 
-function mk(o){return Object.assign({id:uid(),set:'',era:'',q:'',a:'',flow:'',img:'',map:null,geo:null,box:0,due:0,streak:0,lapses:0,weak:false,last:0},o)}
+function mk(o){return Object.assign({id:uid(),set:'',era:'',q:'',a:'',flow:'',img:'',memo:'',memoImg:'',map:null,geo:null,box:0,due:0,streak:0,lapses:0,weak:false,last:0},o)}
 function mkSet(o){return Object.assign({id:uid(),cat:'日本',sub:'歴史・地域',title:'',url:'',created:Date.now(),lastStudy:0},o)}
 
 /* HTML5 Canvasによる白地図・国境・国名ラベル自動PNG生成エンジン（iOS 100%対応） */
@@ -201,6 +212,22 @@ function renderMedia(c){
   return '';
 }
 
+function renderMemo(c){
+  const hasTxt=!!(c.memo&&c.memo.trim());
+  const hasImg=!!(c.memoImg&&c.memoImg.startsWith('data:image'));
+  if(!hasTxt&&!hasImg){
+    return `<button class="memo-add-btn" onclick="event.stopPropagation();openMemo('${c.id}')">＋ 自分用の補足メモ・画像を追加する</button>`;
+  }
+  return `<div class="memo-box" onclick="event.stopPropagation()">
+    <div class="memo-head">
+      <span>📝 自分用補足メモ</span>
+      <button class="sm" style="padding:2px 8px;font-size:11px" onclick="openMemo('${c.id}')">編集</button>
+    </div>
+    ${hasTxt?`<div class="memo-txt">${esc(c.memo)}</div>`:''}
+    ${hasImg?`<img class="memo-im" src="${c.memoImg}">`:''}
+  </div>`;
+}
+
 /* 初期サンプルデータ（アイヌ史10枚・白地図付き） */
 function seed(){
   const sid='seed_ainu';
@@ -248,7 +275,45 @@ function load(){
   }catch(e){seed()}
 }
 function save(){try{localStorage.setItem('kyoyocards',JSON.stringify(S))}catch(e){alert('保存できません（容量不足の可能性）')}}
-function go(v,a){view=v;arg=a;render()}
+function go(v,a){view=v;arg=a;window.scrollTo(0,0);render()}
+
+/* 画面左端からの右スワイプで「前の画面に戻る」ジェスチャー対応 */
+let swX=0,swY=0,swActive=false;
+document.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1)return;
+  const t=e.touches[0];
+  swX=t.clientX;swY=t.clientY;
+  swActive=(swX<=42);
+},{passive:true});
+document.addEventListener('touchend',e=>{
+  if(!swActive)return;
+  swActive=false;
+  const t=e.changedTouches[0];
+  const dx=t.clientX-swX,dy=Math.abs(t.clientY-swY);
+  if(dx>65&&dy<55){
+    goBack();
+  }
+},{passive:true});
+
+function goBack(){
+  if(view==='memo'){
+    if(arg&&arg.ret==='study'){view='study';arg=null;fl=true;render()}
+    else if(arg&&arg.ret==='edit'){go('edit',{id:arg.id})}
+    else go('home');
+    return;
+  }
+  if(view==='edit'){
+    if(arg&&arg.fromStudy){view='study';arg=null;render();return}
+    if(arg&&arg.set){go('setDetail',{id:arg.set});return}
+    if(arg&&arg.id){const c=byId(arg.id);if(c){go('setDetail',{id:c.set});return}}
+    go('home');return;
+  }
+  if(view==='setDetail'||view==='study'||view==='imp'){go('home');return}
+  if(view==='home'&&homeTab==='cat'){
+    if(curSub){curSub='';render();return}
+    if(curCat){curCat='';render();return}
+  }
+}
 
 /* バックアップ */
 async function bkSave(){
@@ -266,11 +331,11 @@ function bkLoad(f){
   r.readAsText(f);
 }
 
-/* 二段階確認付き・学習記録リセット機能（カード・地図は消さない） */
+/* 二段階確認付き・学習記録リセット機能 */
 function resetSetStats(id){
   const st=S.sets.find(s=>s.id===id);
   if(!st)return;
-  if(!confirm(`【確認 1/2】\n「${st.title}」の学習回数・習熟度を0にリセットしますか？\n（※登録されているカードや白地図は消えません）`))return;
+  if(!confirm(`【確認 1/2】\n「${st.title}」の学習回数・習熟度を0にリセットしますか？\n（※登録されているカードや白地図・メモは消えません）`))return;
   const code=prompt('【最終確認 2/2】\n誤操作防止のため、半角で「0」と入力してOKを押してください。');
   if(code!=='0'){alert('キャンセルしました');return}
   if(S.cnt)S.cnt[id]=0;
@@ -285,7 +350,7 @@ function resetSetStats(id){
 }
 
 function resetAllStats(){
-  if(!confirm('【確認 1/2】\n全カテゴリーの完了回数・習熟度・カレンダーの連続記録をすべて0にリセットしますか？\n（※作成したカードや白地図データは一切消えません）'))return;
+  if(!confirm('【確認 1/2】\n全カテゴリーの完了回数・習熟度・カレンダーの連続記録をすべて0にリセットしますか？\n（※作成したカードや白地図・メモは一切消えません）'))return;
   const code=prompt('【最終確認 2/2】\n誤操作防止のため、半角で「RESET」と入力してOKを押してください。');
   if(!code||code.trim().toUpperCase()!=='RESET'){alert('入力が一致しないためキャンセルしました');return}
   S.cnt={};
@@ -337,7 +402,7 @@ function rate(r){
   save();fl=false;render();
 }
 function resetSes(id){if(confirm('途中の記録を消して最初からにしますか？')){if(S.ses)delete S.ses[id];save();render()}}
-function resize(f,cb){const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,640/Math.max(i.width,i.height)),cv=document.createElement('canvas');cv.width=i.width*k;cv.height=i.height*k;cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.82))};i.src=r.result};r.readAsDataURL(f)}
+function resize(f,cb){const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,720/Math.max(i.width,i.height)),cv=document.createElement('canvas');cv.width=i.width*k;cv.height=i.height*k;cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.82))};i.src=r.result};r.readAsDataURL(f)}
 
 /* 取り込み解析 */
 const PROMPT=`以下のYouTube動画の文字起こしから、教養と論理的思考を定着させる記述式暗記カードを作成してください。
@@ -376,7 +441,7 @@ function parseImp(txt){
       cat:j.cat||'日本',
       sub:j.sub||'一般教養',
       title:j.title||('動画セット '+new Date().toLocaleDateString('ja-JP')),
-      cards:j.cards.map(c=>({era:c.era||'',q:c.q||'',a:c.a||'',flow:c.flow||'',img:c.img||'',map:c.map||null,geo:c.geo||null,inc:true}))
+      cards:j.cards.map(c=>({era:c.era||'',q:c.q||'',a:c.a||'',flow:c.flow||'',img:c.img||'',memo:c.memo||'',memoImg:c.memoImg||'',map:c.map||null,geo:c.geo||null,inc:true}))
     };
   }catch(e){return null}
 }
@@ -393,10 +458,44 @@ function doImp(){
   const title=$('#p_title').value.trim()||'無題セット';
   if(!S.cats.includes(cat))S.cats.push(cat);
   const sid=uid();
-  S.sets.push(mkSet({id:sid,cat,sub,title}));
+  S.sets.push(mkSet({id:sid,cat,sub,title,created:Date.now()}));
   let cnt=0;
-  P.cards.forEach(c=>{if(c.inc&&c.q&&c.a){S.cards.push(mk({set:sid,era:c.era,q:c.q,a:c.a,flow:c.flow,img:c.img||'',map:c.map||null,geo:c.geo||null}));cnt++}});
+  P.cards.forEach(c=>{if(c.inc&&c.q&&c.a){S.cards.push(mk({set:sid,era:c.era,q:c.q,a:c.a,flow:c.flow,img:c.img||'',memo:c.memo||'',memoImg:c.memoImg||'',map:c.map||null,geo:c.geo||null}));cnt++}});
   save();P=null;impT='';alert(`「${cat} ＞ ${sub}」に ${cnt}枚のカードを追加しました！`);go('home');
+}
+
+/* 自分用メモ専用編集画面の操作 */
+function openMemo(id){
+  window._memoImgTmp=undefined;
+  go('memo',{id,ret:'study'});
+}
+function clearMemoImg(){
+  window._memoImgTmp='';
+  const pv=$('#m_img_pv');
+  if(pv)pv.innerHTML='<span class="mut">画像は削除されました（「保存」で確定）</span>';
+}
+function saveMemo(id){
+  const c=byId(id);
+  if(!c)return;
+  c.memo=$('#m_txt').value;
+  if(window._memoImgTmp!==undefined){
+    c.memoImg=window._memoImgTmp;
+    window._memoImgTmp=undefined;
+  }
+  save();
+  view='study';arg=null;fl=true;render();
+}
+function handlePasteImage(e,cb){
+  const items=(e.clipboardData||window.clipboardData)?.items;
+  if(!items)return;
+  for(let i=0;i<items.length;i++){
+    if(items[i].type.indexOf('image')!==-1){
+      e.preventDefault();
+      const blob=items[i].getAsFile();
+      if(blob)resize(blob,cb);
+      return;
+    }
+  }
 }
 
 /* 描画ヘルパー */
@@ -429,10 +528,11 @@ function setCardHtml(st,n){
   const l=S.cards.filter(c=>c.set===st.id),d=l.filter(c=>c.due<=n).length,ses=S.ses&&S.ses[st.id];
   const cnt=(S.cnt||{})[st.id]||0;
   const lastStr=st.lastStudy?new Date(st.lastStudy).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'}):'未学習';
+  const createdStr=st.created?new Date(st.created).toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'})+'作成':'';
   return `<div class="set">
     <div class="row sp" style="align-items:flex-start;gap:10px">
       <div style="flex:1">
-        <div class="mut">${esc(st.cat)} ＞ ${esc(st.sub)}</div>
+        <div class="mut">${esc(st.cat)} ＞ ${esc(st.sub)} ${createdStr?'・ '+createdStr:''}</div>
         <div style="font-weight:700;font-size:15.5px;margin:2px 0 6px">${esc(st.title)}</div>
         <div class="mut">全${l.length}枚（要復習 ${d}枚） ・ 定着 ${pc(l)}% ・ 最終: ${lastStr}</div>
       </div>
@@ -493,11 +593,23 @@ function render(){
         ${sts.map(st=>setCardHtml(st,n)).join('')}`;
       }
     }else{
-      const sorted=[...S.sets].sort((a,b)=>((S.cnt||{})[a.id]||0)-((S.cnt||{})[b.id]||0)||(a.lastStudy||0)-(b.lastStudy||0));
-      body=sorted.length?sorted.map(st=>setCardHtml(st,n)).join(''):'<div class="set mut">まだセットがありません。</div>';
+      const sorted=[...S.sets].sort((a,b)=>{
+        if(allSort==='new')return (b.created||0)-(a.created||0);
+        if(allSort==='old')return (a.created||0)-(b.created||0);
+        if(allSort==='cat')return (a.cat+a.sub).localeCompare(b.cat+b.sub,'ja')||((b.created||0)-(a.created||0));
+        return ((S.cnt||{})[a.id]||0)-((S.cnt||{})[b.id]||0)||(a.lastStudy||0)-(b.lastStudy||0);
+      });
+      const sortBar=`<div class="row" style="margin-bottom:10px;flex-wrap:wrap">
+        <span class="mut">並び順：</span>
+        <button class="sm ${allSort==='new'?'p':''}" onclick="allSort='new';render()">新しい順</button>
+        <button class="sm ${allSort==='old'?'p':''}" onclick="allSort='old';render()">古い順</button>
+        <button class="sm ${allSort==='cat'?'p':''}" onclick="allSort='cat';render()">分野順</button>
+        <button class="sm ${allSort==='cnt'?'p':''}" onclick="allSort='cnt';render()">回数少ない順</button>
+      </div>`;
+      body=sorted.length?(sortBar+sorted.map(st=>setCardHtml(st,n)).join('')):'<div class="set mut">まだセットがありません。</div>';
     }
 
-    A.innerHTML=`<div class="row sp"><h1>教養ロジックカード <span class="badge">v5</span></h1><button class="p sm" onclick="P=null;go('imp')">＋ 動画取り込み</button></div>
+    A.innerHTML=`<div class="row sp"><h1>教養ロジックカード <span class="badge">v6</span></h1><button class="p sm" onclick="P=null;go('imp')">＋ 動画取り込み</button></div>
     <div class="set" style="background:var(--acc-bg);border-color:var(--acc)"><div class="row sp"><div><b>今日の復習：${due} 枚</b><div class="mut">累計セット完了：<b>${totalDone}回</b></div></div><button class="p" onclick="start('__due')" ${due?'':'disabled'}>復習開始</button></div></div>
     <div class="seg" style="margin-bottom:12px">
       <button class="${homeTab==='cat'?'act':''}" onclick="homeTab='cat';render()">分野別（階層）</button>
@@ -523,7 +635,13 @@ function render(){
       <button style="color:var(--bad);border-color:var(--bad)" onclick="resetSetStats('${st.id}')">回数・習熟を0に戻す</button>
     </div>
     ${cds.map((c,i)=>`<div class="set" onclick="go('edit',{id:'${c.id}'})" style="cursor:pointer">
-      <div class="row sp"><div class="badge">${esc(c.era||'問'+(i+1))}</div>${(c.img||c.map||c.geo)?'<span class="mut">🗺 地図・図解あり</span>':''}</div>
+      <div class="row sp">
+        <div class="badge">${esc(c.era||'問'+(i+1))}</div>
+        <div class="row" style="gap:6px">
+          ${(c.memo||c.memoImg)?'<span class="mut">📝 メモあり</span>':''}
+          ${(c.img||c.map||c.geo)?'<span class="mut">🗺 地図あり</span>':''}
+        </div>
+      </div>
       <div style="font-weight:600;margin-top:4px">${esc(c.q)}</div>
       <div class="mut" style="margin-top:4px">習熟Lv.${c.box}/6 ${c.weak?'・<span style="color:var(--bad)">苦手</span>':''}</div>
     </div>`).join('')}`;
@@ -539,7 +657,7 @@ function render(){
     }
     const st=S.sets.find(s=>s.id===c.set);
     const stCnt=st?((S.cnt||{})[st.id]||0):0;
-    A.innerHTML=`<div class="row sp mut"><button class="sm" onclick="go('home')">←</button><div style="flex:1;height:7px;background:var(--line);border-radius:4px;margin:0 8px"><div style="height:100%;border-radius:4px;background:var(--acc);width:${(tot-Q.length)/Math.max(tot,1)*100}%"></div></div><span>${tot-Q.length}/${tot}</span><button class="sm" onclick="go('edit',{id:'${c.id}'})">✎</button></div>
+    A.innerHTML=`<div class="row sp mut"><button class="sm" onclick="go('home')">←</button><div style="flex:1;height:7px;background:var(--line);border-radius:4px;margin:0 8px"><div style="height:100%;border-radius:4px;background:var(--acc);width:${(tot-Q.length)/Math.max(tot,1)*100}%"></div></div><span>${tot-Q.length}/${tot}</span><button class="sm" onclick="go('edit',{id:'${c.id}',fromStudy:true})">✎</button></div>
     <div class="row sp mut" style="margin:6px 0 8px"><span>${st?esc(st.cat+' ＞ '+st.title):''}</span>${st?`<b style="color:var(--acc);white-space:nowrap">完了 ${stCnt}回</b>`:''}</div>
     <div id="card" onclick="flip()">
       ${fl?`
@@ -547,10 +665,12 @@ function render(){
         <div class="a-box">${renderAns(c.a)}</div>
         ${renderMedia(c)}
         ${renderFlow(c.flow)}
+        ${renderMemo(c)}
         <div class="mut" style="text-align:center;margin-top:4px">タップで問題に戻る</div>
       `:`
         <div><span class="badge">${esc(c.era||'問い')}</span></div>
         <div class="q-box">${esc(c.q)}</div>
+        ${(c.memo||c.memoImg)?`<div class="mut" style="text-align:center">📝 裏面に自分用メモあり</div>`:''}
         <div class="mut" style="text-align:center;margin-top:16px">頭の中で論理を組み立ててタップ</div>
       `}
     </div>
@@ -560,20 +680,55 @@ function render(){
       <button style="background:var(--ok)" onclick="rate(2)">論理通り</button>
     </div>`:''}`;
   }
+  else if(view==='memo'){
+    const c=byId(arg.id);
+    if(!c){go('home');return}
+    const curImg=(window._memoImgTmp!==undefined)?window._memoImgTmp:(c.memoImg||'');
+    A.innerHTML=`<div class="row sp"><button class="sm" onclick="goBack()">← 戻る</button><span class="badge">自分用補足メモ</span></div>
+    <h2 style="margin-top:10px">AIで調べた補足・背景メモ</h2>
+    <div class="mut" style="margin-bottom:8px;background:var(--bg);padding:8px;border-radius:8px">問：${esc(c.q)}</div>
+    <label>補足テキスト（飛ばされた背景やAIの解説を自由に記入）</label>
+    <textarea id="m_txt" rows="6" placeholder="ここにAIで調べた背景知識や自分の気づきを入力...">${esc(c.memo||'')}</textarea>
+    <label>補足画像・スクショの貼り付け（任意）</label>
+    <div class="paste-zone" id="m_paste" tabindex="0">📋 ここをタップしてペースト（Ctrl+V / 長押しペースト）または下のボタンから画像選択</div>
+    <input type="file" accept="image/*" id="m_img">
+    <div id="m_img_pv">${curImg?`<img class="memo-im" src="${curImg}"><div style="margin-top:6px"><button class="sm" style="color:var(--bad)" onclick="clearMemoImg()">この画像を削除</button></div>`:''}</div>
+    <div class="row" style="margin-top:14px"><button class="p" onclick="saveMemo('${c.id}')">メモを保存</button><button onclick="goBack()">キャンセル</button></div>`;
+
+    const setPv=d=>{
+      window._memoImgTmp=d;
+      $('#m_img_pv').innerHTML=`<img class="memo-im" src="${d}"><div style="margin-top:6px"><button class="sm" style="color:var(--bad)" onclick="clearMemoImg()">この画像を削除</button></div>`;
+    };
+    $('#m_img').onchange=e=>{if(e.target.files[0])resize(e.target.files[0],setPv)};
+    $('#m_txt').addEventListener('paste',e=>handlePasteImage(e,setPv));
+    $('#m_paste').addEventListener('paste',e=>handlePasteImage(e,setPv));
+  }
   else if(view==='edit'){
     const c=arg.id?byId(arg.id):mk({set:arg.set});
-    A.innerHTML=`<h1>${arg.id?'カード編集':'カード追加'}</h1>
+    window._editMemoImgTmp=undefined;
+    const curMemoImg=c.memoImg||'';
+    A.innerHTML=`<div class="row sp"><h1>${arg.id?'カード編集':'カード追加'}</h1><button class="sm" onclick="goBack()">← 戻る</button></div>
     <label>時代・背景アンカー（例：17世紀後半・江戸前期）</label><input id="f_era" value="${esc(c.era)}">
-    <label>【表】論理を問う問題文</label><textarea id="f_q" rows="4">${esc(c.q)}</textarea>
-    <label>【裏】解答（論理のステップ）</label><textarea id="f_a" rows="5">${esc(c.a)}</textarea>
+    <label>【表】論理を問う問題文</label><textarea id="f_q" rows="3">${esc(c.q)}</textarea>
+    <label>【裏】解答（論理のステップ）</label><textarea id="f_a" rows="4">${esc(c.a)}</textarea>
     <label>【裏】因果フロー図（➔ でつなぐと自動図解化）</label><input id="f_flow" placeholder="例：原因A ➔ 転換B ➔ 結果C" value="${esc(c.flow)}">
-    <label>補足画像・地図（任意）</label><input type="file" accept="image/*" id="f_img">
-    <div class="row" style="margin-top:8px"><button class="p" onclick="saveCard('${c.id}','${esc(c.set)}',${!!arg.id})">保存</button><button onclick="go('home')">戻る</button>${arg.id?`<button style="color:var(--bad)" onclick="delCard('${c.id}')">削除</button>`:''}</div>`;
+    <label>【裏】自分用の補足メモ（AIで調べた補足など）</label><textarea id="f_memo" rows="3" placeholder="任意：補足説明や背景メモ">${esc(c.memo||'')}</textarea>
+    <label>自分用メモの画像（スクショ貼り付け・選択）</label>
+    <input type="file" accept="image/*" id="f_memo_img">
+    <div id="f_memo_pv">${curMemoImg?`<img class="memo-im" src="${curMemoImg}" style="max-height:140px"><button class="sm" style="color:var(--bad);margin-top:4px" onclick="window._editMemoImgTmp='';$('#f_memo_pv').innerHTML=''">メモ画像を削除</button>`:''}</div>
+    <label style="margin-top:8px;display:block">補足地図・図版（任意）</label><input type="file" accept="image/*" id="f_img">
+    <div class="row" style="margin-top:10px"><button class="p" onclick="saveCard('${c.id}','${esc(c.set)}',${!!arg.id})">保存</button><button onclick="goBack()">戻る</button>${arg.id?`<button style="color:var(--bad)" onclick="delCard('${c.id}')">削除</button>`:''}</div>`;
     $('#f_img').onchange=e=>{if(e.target.files[0])resize(e.target.files[0],d=>{window._img=d})};
+    const setEditMemoPv=d=>{
+      window._editMemoImgTmp=d;
+      $('#f_memo_pv').innerHTML=`<img class="memo-im" src="${d}" style="max-height:140px"><button class="sm" style="color:var(--bad);margin-top:4px" onclick="window._editMemoImgTmp='';$('#f_memo_pv').innerHTML=''">メモ画像を削除</button>`;
+    };
+    $('#f_memo_img').onchange=e=>{if(e.target.files[0])resize(e.target.files[0],setEditMemoPv)};
+    $('#f_memo').addEventListener('paste',e=>handlePasteImage(e,setEditMemoPv));
   }
   else if(view==='imp'){
     if(!P){
-      A.innerHTML=`<h1>動画セットの取り込み</h1>
+      A.innerHTML=`<div class="row sp"><h1>動画セットの取り込み</h1><button class="sm" onclick="go('home')">← 戻る</button></div>
       <p class="mut">AIにYouTubeのURLを渡して生成したJSONデータを貼り付けると、大・中カテゴリーと白地図・図解付きカードが一括登録されます。</p>
       <div class="row" style="margin-bottom:10px"><button onclick="navigator.clipboard.writeText(PROMPT).then(()=>alert('AIへの指示プロンプトをコピーしました'))">指示プロンプトをコピー</button><button class="p" onclick="paste()">貼り付けて読み込む</button></div>
       <textarea id="i_t" rows="9" placeholder="AIが出力したJSONをここに貼り付け">${esc(impT)}</textarea>
@@ -649,7 +804,7 @@ function render(){
     </div>
     <div class="set danger-zone">
       <b style="color:var(--bad)">学習記録・回数のリセット（データ初期化）</b>
-      <div class="mut" style="margin:4px 0 10px">作成したカードや白地図はそのまま残し、すべての完了回数・習熟度・学習履歴だけを0に戻します（誤操作防止のため2段階の確認が入ります）。</div>
+      <div class="mut" style="margin:4px 0 10px">作成したカードや白地図・メモはそのまま残し、すべての完了回数・習熟度・学習履歴だけを0に戻します（誤操作防止のため2段階の確認が入ります）。</div>
       <button style="color:var(--bad);border-color:var(--bad);font-weight:600" onclick="resetAllStats()">全体の回数・記録を0にリセットする</button>
     </div>
     ${nav('set')}`;
@@ -660,12 +815,13 @@ function addCat(){const n=prompt('追加する大カテゴリー名（例：哲�
 function saveCard(id,set,ex){
   const g=k=>$('#f_'+k).value.trim();
   let c=ex?byId(id):mk({set});
-  Object.assign(c,{era:g('era'),q:g('q'),a:g('a'),flow:g('flow')});
+  Object.assign(c,{era:g('era'),q:g('q'),a:g('a'),flow:g('flow'),memo:g('memo')});
   if(window._img){c.img=window._img;window._img=null}
+  if(window._editMemoImgTmp!==undefined){c.memoImg=window._editMemoImgTmp;window._editMemoImgTmp=undefined}
   if(!ex)S.cards.push(c);
-  save();go('home');
+  save();goBack();
 }
-function delCard(id){if(confirm('このカードを削除しますか？')){S.cards=S.cards.filter(c=>c.id!==id);save();go('home')}}
+function delCard(id){if(confirm('このカードを削除しますか？')){S.cards=S.cards.filter(c=>c.id!==id);save();goBack()}}
 function delSet(id){if(confirm('このセットと中のカードをすべて削除しますか？')){S.sets=S.sets.filter(s=>s.id!==id);S.cards=S.cards.filter(c=>c.set!==id);save();go('home')}}
 
 load();render();
